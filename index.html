@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>家用餐費</title>
+<style>
+  :root {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #222; --muted: #777; --line: #e4e0d8;
+    --main: #2f7d5b; --main-soft: #e3f1ea; --warn: #c0392b; --warn-soft: #fbe9e7; --gold: #b7791f;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; font-size: 16px; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--main); color: #fff;
+    padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .who { font-size: 14px; opacity: .9; }
+  main { padding: 12px 12px 96px; max-width: 560px; margin: 0 auto; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--line);
+    display: flex; z-index: 5; padding-bottom: env(safe-area-inset-bottom); }
+  nav button { flex: 1; border: 0; background: none; padding: 10px 0 12px; font-size: 13px; color: var(--muted); }
+  nav button .ic { display: block; font-size: 20px; margin-bottom: 2px; }
+  nav button.on { color: var(--main); font-weight: bold; }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .card h2 { font-size: 15px; margin: 0 0 10px; color: var(--muted); font-weight: normal; }
+  .big { font-size: 34px; font-weight: bold; }
+  .neg { color: var(--warn); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 10px; }
+  .stat b { display: block; font-size: 20px; }
+  .bar { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; margin: 8px 0 4px; }
+  .bar i { display: block; height: 100%; background: var(--gold); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 6px; }
+  input[type=number], input[type=date], input[type=text], input[type=time], input[type=password] {
+    width: 100%; font-size: 18px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 9px 14px; font-size: 15px; }
+  .chip.on { background: var(--main); color: #fff; border-color: var(--main); }
+  .btn { display: block; width: 100%; border: 0; border-radius: 12px; padding: 14px; font-size: 17px;
+    background: var(--main); color: #fff; margin-top: 14px; }
+  .btn.ghost { background: var(--main-soft); color: var(--main); }
+  .btn:disabled { opacity: .5; }
+  .hint { padding: 10px 12px; border-radius: 10px; background: var(--main-soft); font-size: 14px; margin-top: 10px; }
+  .hint.warn { background: var(--warn-soft); color: var(--warn); }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .list li:last-child { border-bottom: 0; }
+  .list .grow { flex: 1; }
+  .list .del { border: 0; background: none; color: var(--warn); font-size: 13px; padding: 6px; }
+  .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--bg); color: var(--muted); }
+  .tag.red { background: var(--warn-soft); color: var(--warn); }
+  .pending { border: 2px solid var(--gold); }
+  .pending button { margin: 6px 6px 0 0; }
+  .stepper { display: flex; align-items: center; gap: 12px; }
+  .stepper button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 24px; }
+  .stepper b { font-size: 32px; min-width: 48px; text-align: center; }
+  table.rem { width: 100%; border-collapse: collapse; }
+  table.rem th, table.rem td { padding: 4px; text-align: center; font-size: 14px; }
+  table.rem input { font-size: 15px; padding: 6px; }
+  #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #333; color: #fff;
+    padding: 10px 16px; border-radius: 10px; font-size: 15px; opacity: 0; transition: opacity .2s; z-index: 9; pointer-events: none; max-width: 90%; }
+  #toast.show { opacity: .95; }
+  .loading { text-align: center; color: var(--muted); padding: 40px 0; }
+</style>
+</head>
+<body>
+<header><h1>家用餐費</h1><span class="who" id="who"></span></header>
+<main id="app"><div class="loading">載入中…</div></main>
+<nav id="nav" style="display:none">
+  <button data-tab="home"><span class="ic">🏠</span>首頁</button>
+  <button data-tab="meal"><span class="ic">🍱</span>記餐</button>
+  <button data-tab="grocery"><span class="ic">🛒</span>食材</button>
+  <button data-tab="trash"><span class="ic">🗑️</span>丟垃圾</button>
+  <button data-tab="settings"><span class="ic">⚙️</span>設定</button>
+</nav>
+<script src="firebase-bundle.js"></script>
+<div id="toast"></div>
+
+<script>
+/* =========================================================
+ * Firebase 設定：在 Firebase 主控台「專案設定 → 你的應用程式」複製 firebaseConfig，
+ * 把大括號裡的內容貼到下面（apiKey、authDomain、projectId…那幾行）。
+ * ========================================================= */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBoYP5OSDMq5dgNjw-SJ8bmI3Leh_0xLD8",
+  authDomain: "home-48db8.firebaseapp.com",
+  projectId: "home-48db8",
+  storageBucket: "home-48db8.firebasestorage.app",
+  messagingSenderId: "347007807956",
+  appId: "1:347007807956:web:4a9b150df059f503102641"
+};
+
+/* =========================================================
+ * 設定與狀態
+ * ========================================================= */
+const CFG_KEY = 'homeMealCfg';
+const cfg = Object.assign({ code: '', me: '', demo: false }, JSON.parse(localStorage.getItem(CFG_KEY) || '{}'));
+function saveCfg() { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); }
+
+const MEALS = ['早餐', '午餐', '晚餐', '宵夜'];
+const REMIND_MEALS = ['午餐', '晚餐', '宵夜'];
+const METHODS = ['自己煮', '外食', '外送', '含在對方那筆'];
+const LOCATIONS = ['家裡', '中友店', '北屯店', '松竹店'];
+const HAS_FIREBASE = !!(FIREBASE_CONFIG && FIREBASE_CONFIG.apiKey);
+
+const DEFAULT_SETTINGS = { '開始日期': '2026-12-14', '每週基本箱數': 3, '每箱基金': 100, '早餐上限': 100, '正餐上限': 200,
+  '旅遊目標箱數': 100, '旅遊截止日': '2027-04-30' };
+const DEFAULT_REMINDERS = { weekday: { '午餐': '14:00', '晚餐': '20:00', '宵夜': '23:30' },
+  sat: { '午餐': '14:00', '晚餐': '20:00', '宵夜': '23:30' }, sun: { '午餐': '14:00', '晚餐': '20:00', '宵夜': '23:30' } };
+
+let DATA = null;          // 目前載入的全部資料
+let TAB = 'home';
+let form = {};            // 記餐畫面暫存
+
+
+/* =========================================================
+ * 時間工具（一律用台灣時間）
+ * ========================================================= */
+function nowTW() {
+  const s = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date());
+  return { date: s.slice(0, 10), time: s.slice(11, 16) };
+}
+function dayNum(d) { const [y, m, dd] = d.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, dd) / 86400000); }
+function addDays(d, n) { return new Date((dayNum(d) + n) * 86400000).toISOString().slice(0, 10); }
+function dow(d) { return new Date(dayNum(d) * 86400000).getUTCDay(); } // 0=週日
+function toMin(t) { const p = String(t || '').split(':'); return Number(p[0]) * 60 + Number(p[1]); }
+function fmtDate(d) { const w = '日一二三四五六'[dow(d)]; return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)) + '（' + w + '）'; }
+function money(n) { return (n < 0 ? '-' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('en-US'); }
+function defaultMeal(t) {
+  const m = toMin(t);
+  if (m < 4 * 60) return '宵夜';
+  if (m < 10 * 60 + 30) return '早餐';
+  if (m < 16 * 60 + 30) return '午餐';
+  if (m < 21 * 60 + 30) return '晚餐';
+  return '宵夜';
+}
+
+/* =========================================================
+ * 計算規則（基金、旅遊、超支）
+ * ========================================================= */
+function num(v, d) { const n = Number(v); return isFinite(n) && v !== '' ? n : d; }
+
+function mealLimit(meal) {
+  const s = DATA.settings;
+  return meal === '早餐' ? num(s['早餐上限'], 100) : num(s['正餐上限'], 200);
+}
+function mealOver(m) {
+  if (m.method !== '外食' && m.method !== '外送') return 0;
+  return Math.max(0, m.amount - mealLimit(m.meal) * (m.persons === 2 ? 2 : 1));
+}
+
+function compute() {
+  const s = DATA.settings;
+  const today = nowTW().date;
+  const start = String(s['開始日期'] || '2026-12-14');
+  const base = num(s['每週基本箱數'], 3);
+  const perBox = num(s['每箱基金'], 100);
+  const goal = num(s['旅遊目標箱數'], 100);
+  const deadline = String(s['旅遊截止日'] || '2027-04-30');
+
+  const daysSinceStart = dayNum(today) - dayNum(start);
+  const passedWeeks = daysSinceStart > 0 ? Math.floor(daysSinceStart / 7) : 0;   // 已結束的週數
+  const weekStart = daysSinceStart >= 0 ? addDays(start, passedWeeks * 7) : start;
+  const weekEnd = addDays(weekStart, 6);
+
+  const trashFromStart = DATA.trash.filter(t => t.date >= start);
+  const totalBoxes = trashFromStart.reduce((a, t) => a + t.boxes, 0);
+  const totalOver = DATA.meals.reduce((a, m) => a + mealOver(m), 0);
+  const fund = totalBoxes * perBox - passedWeeks * base * perBox - totalOver;
+
+  const weekBoxes = DATA.trash.filter(t => t.date >= weekStart && t.date <= weekEnd).reduce((a, t) => a + t.boxes, 0);
+
+  // 旅遊：只算截止日以前，週日在截止日當天或之前的週才扣基本箱數
+  const tripWeeksTotal = Math.max(0, Math.floor((dayNum(deadline) - dayNum(start) + 1) / 7));
+  const tripPassed = Math.min(passedWeeks, tripWeeksTotal);
+  const tripBoxes = trashFromStart.filter(t => t.date <= deadline).reduce((a, t) => a + t.boxes, 0);
+  const tripEffective = tripBoxes - tripPassed * base;
+  const tripWeeksLeft = Math.max(0, tripWeeksTotal - tripPassed);
+  const tripNeed = Math.max(0, goal - tripEffective);
+  const perWeekNeed = tripWeeksLeft > 0 ? Math.ceil(tripNeed / tripWeeksLeft) + base : null;
+
+  const month = today.slice(0, 7);
+  const monthMeals = DATA.meals.filter(m => m.date.slice(0, 7) === month);
+  const monthOut = monthMeals.reduce((a, m) => a + (m.method === '外食' || m.method === '外送' ? m.amount : 0), 0);
+  const monthOver = monthMeals.reduce((a, m) => a + mealOver(m), 0);
+  const monthGrocery = DATA.groceries.filter(g => g.date.slice(0, 7) === month).reduce((a, g) => a + g.amount, 0);
+
+  return { today, start, base, perBox, goal, deadline, passedWeeks, weekStart, weekEnd, weekBoxes,
+    totalBoxes, totalOver, fund, tripEffective, tripNeed, tripWeeksLeft, perWeekNeed, tripDone: tripEffective >= goal,
+    tripOver: today > deadline, month, monthOut, monthOver, monthGrocery };
+}
+
+function myReminders() {
+  const me = DATA.members.find(m => m.name === cfg.me);
+  return (me && me.reminders) || {};
+}
+// 今天已過提醒時間、但我還沒記的餐
+function pendingMeals() {
+  const { date, time } = nowTW();
+  const d = dow(date);
+  const key = d === 6 ? 'sat' : d === 0 ? 'sun' : 'weekday';
+  const rem = myReminders()[key] || {};
+  return REMIND_MEALS.filter(meal => rem[meal] && toMin(time) >= toMin(rem[meal]) &&
+    !DATA.meals.some(m => m.date === date && m.meal === meal && m.member === cfg.me));
+}
+
+/* =========================================================
+ * 資料規則：新增、刪除、設定（Firebase 與示範模式共用）
+ * 資料結構：一個家庭 = 一份 config（成員、規則、提醒）+ 每個月一份 month（meals、groceries、trash）
+ * ========================================================= */
+function newId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+function emptyMonth() { return { meals: [], groceries: [], trash: [] }; }
+function checkDate(s) { if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) throw new Error('日期不對'); }
+function stampNow() { const n = nowTW(); return n.date + ' ' + n.time; }
+
+// 會改到月份資料的動作；回傳 { ok, id, note }
+function applyMonthAction(config, month, action, d) {
+  const names = config.members.map(m => m.name);
+  checkDate(d.date);
+  if (action !== 'deleteEntry' && names.indexOf(d.member) < 0) throw new Error('成員不對');
+  const stamp = stampNow();
+  if (action === 'addMeal') {
+    if (MEALS.indexOf(d.meal) < 0) throw new Error('餐別不對');
+    if (METHODS.indexOf(d.method) < 0) throw new Error('方式不對');
+    const paid = d.method === '外食' || d.method === '外送';
+    const amount = paid ? Math.round(Number(d.amount)) : 0;
+    if (paid && !(amount > 0)) throw new Error('金額不對');
+    const persons = paid && Number(d.persons) === 2 ? 2 : 1;
+    const id = newId(); let pairId = ''; let note = '';
+    if (persons === 2) {
+      const other = names.find(n => n !== d.member);
+      if (other && !month.meals.some(m => m.date === d.date && m.meal === d.meal && m.member === other)) {
+        pairId = newId();
+        month.meals.push({ id: pairId, created: stamp, date: d.date, meal: d.meal, member: other, method: '含在對方那筆', amount: 0, persons: 1, pairId: id });
+      } else if (other) note = other + '這一餐已經有記錄，沒有自動補「含在對方那筆」';
+    }
+    month.meals.push({ id, created: stamp, date: d.date, meal: d.meal, member: d.member, method: d.method, amount, persons, pairId });
+    return { ok: true, id, note };
+  }
+  if (action === 'addGrocery') {
+    const amount = Math.round(Number(d.amount));
+    if (!(amount > 0)) throw new Error('金額不對');
+    const id = newId();
+    month.groceries.push({ id, created: stamp, date: d.date, member: d.member, amount });
+    return { ok: true, id };
+  }
+  if (action === 'addTrash') {
+    const boxes = Math.round(Number(d.boxes));
+    if (!(boxes > 0 && boxes <= 50)) throw new Error('箱數不對');
+    if (LOCATIONS.indexOf(d.location) < 0) throw new Error('地點不對');
+    const id = newId();
+    month.trash.push({ id, created: stamp, date: d.date, member: d.member, boxes, location: d.location });
+    return { ok: true, id };
+  }
+  if (action === 'deleteEntry') {
+    const list = month[d.type];
+    if (!list) throw new Error('類型不對');
+    const target = list.find(x => x.id === d.id);
+    if (!target) throw new Error('找不到這筆記錄');
+    month[d.type] = list.filter(x => x.id !== d.id && !(target.pairId && x.id === target.pairId));
+    return { ok: true };
+  }
+  throw new Error('不認得的動作');
+}
+
+// 會改到家庭設定的動作
+function applyConfigAction(config, action, d) {
+  if (action === 'saveReminders') {
+    const m = config.members.find(x => x.name === d.member);
+    if (!m) throw new Error('找不到這位成員');
+    const clean = {};
+    ['weekday', 'sat', 'sun'].forEach(k => {
+      clean[k] = {};
+      REMIND_MEALS.forEach(meal => {
+        const v = d.reminders && d.reminders[k] && d.reminders[k][meal];
+        clean[k][meal] = /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '') ? v : '';
+      });
+    });
+    m.reminders = clean;
+    return { ok: true };
+  }
+  if (action === 'saveSettings') {
+    const s = Object.assign({}, DEFAULT_SETTINGS, config.settings);
+    ['開始日期', '旅遊截止日'].forEach(k => { checkDate(d[k]); s[k] = d[k]; });
+    if (dow(s['開始日期']) !== 1) throw new Error('開始日期要選星期一');
+    ['每週基本箱數', '每箱基金', '早餐上限', '正餐上限', '旅遊目標箱數'].forEach(k => {
+      const n = Math.round(Number(d[k]));
+      if (!(n >= 0)) throw new Error(k + '不對');
+      s[k] = n;
+    });
+    config.settings = s;
+    return { ok: true };
+  }
+  throw new Error('不認得的動作');
+}
+
+const MONTH_ACTIONS = ['addMeal', 'addGrocery', 'addTrash', 'deleteEntry'];
+
+function flatten(config, months) {
+  const out = { settings: Object.assign({}, DEFAULT_SETTINGS, config.settings), members: config.members, meals: [], groceries: [], trash: [] };
+  Object.keys(months).sort().forEach(ym => {
+    const m = months[ym] || {};
+    ['meals', 'groceries', 'trash'].forEach(k => (m[k] || []).forEach(x => out[k].push(x)));
+  });
+  return out;
+}
+
+function newConfig(names) {
+  return { created: stampNow(), settings: Object.assign({}, DEFAULT_SETTINGS),
+    members: names.map(n => ({ name: n, reminders: JSON.parse(JSON.stringify(DEFAULT_REMINDERS)) })) };
+}
+
+/* ---------- Firebase ---------- */
+const Fire = {
+  db: null,
+  async init() {
+    if (this.db) return;
+    if (!window.FB) throw new Error('Firebase 程式沒有載入（firebase-bundle.js 要跟 index.html 放在一起）');
+    const app = FB.initializeApp(FIREBASE_CONFIG);
+    await FB.signInAnonymously(FB.getAuth(app));
+    try { this.db = FB.initializeFirestore(app, { localCache: FB.persistentLocalCache() }); }
+    catch (e) { this.db = FB.initializeFirestore(app, {}); }
+  },
+  configRef(code) { return FB.doc(this.db, 'households', code, 'meta', 'config'); },
+  monthRef(code, ym) { return FB.doc(this.db, 'households', code, 'months', ym); },
+  async createHousehold(names) {
+    await this.init();
+    const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let code = '';
+    for (let i = 0; i < 10; i++) code += abc[Math.floor(Math.random() * abc.length)];
+    const ref = this.configRef(code);
+    await FB.runTransaction(this.db, async tx => {
+      if ((await tx.get(ref)).exists()) throw new Error('代碼重複，請再按一次');
+      tx.set(ref, newConfig(names));
+    });
+    return code;
+  },
+  async handle(req) {
+    await this.init();
+    const code = cfg.code; const d = req.data || {};
+    if (req.action === 'getAll') {
+      const c = await FB.getDoc(this.configRef(code));
+      if (!c.exists()) return { ok: false, error: '找不到這個家庭代碼' };
+      const snap = await FB.getDocs(FB.collection(this.db, 'households', code, 'months'));
+      const months = {}; snap.forEach(s => { months[s.id] = s.data(); });
+      return { ok: true, data: flatten(c.data(), months) };
+    }
+    return FB.runTransaction(this.db, async tx => {
+      const cRef = this.configRef(code);
+      const cSnap = await tx.get(cRef);
+      if (!cSnap.exists()) return { ok: false, error: '找不到這個家庭代碼' };
+      const config = cSnap.data();
+      if (MONTH_ACTIONS.indexOf(req.action) >= 0) {
+        checkDate(d.date);
+        const mRef = this.monthRef(code, d.date.slice(0, 7));
+        const mSnap = await tx.get(mRef);
+        const month = Object.assign(emptyMonth(), mSnap.exists() ? mSnap.data() : {});
+        const res = applyMonthAction(config, month, req.action, d);
+        tx.set(mRef, month);
+        return res;
+      }
+      const res = applyConfigAction(config, req.action, d);
+      tx.set(cRef, config);
+      return res;
+    });
+  }
+};
+
+/* ---------- 示範模式：資料只存在這個瀏覽器裡 ---------- */
+const Demo = {
+  KEY: 'homeMealDemo2',
+  load() { return JSON.parse(localStorage.getItem(this.KEY) || 'null') || { config: newConfig(['Hank', '太太']), months: {} }; },
+  save(db) { localStorage.setItem(this.KEY, JSON.stringify(db)); },
+  handle(req) {
+    const db = this.load(); const d = req.data || {};
+    if (req.action === 'getAll') return { ok: true, data: flatten(db.config, db.months) };
+    let res;
+    if (MONTH_ACTIONS.indexOf(req.action) >= 0) {
+      checkDate(d.date);
+      const ym = d.date.slice(0, 7);
+      const month = Object.assign(emptyMonth(), db.months[ym] || {});
+      res = applyMonthAction(db.config, month, req.action, d);
+      db.months[ym] = month;
+    } else res = applyConfigAction(db.config, req.action, d);
+    this.save(db);
+    return res;
+  }
+};
+
+async function call(action, data) {
+  const req = { action, data: data || {} };
+  try {
+    return cfg.demo ? Demo.handle(req) : await Fire.handle(req);
+  } catch (e) {
+    const msg = String(e && e.message || e);
+    return { ok: false, error: /offline|unavailable|network/i.test(msg) ? '沒有網路，請連上網路再試一次' : msg };
+  }
+}
+
+async function load() {
+  const res = await call('getAll');
+  if (!res.ok) throw new Error(res.error);
+  DATA = res.data;
+}
+
+async function act(action, data, okMsg) {
+  const res = await call(action, data);
+  if (!res.ok) { toast('沒存成功：' + res.error); return false; }
+  await load();
+  toast(res.note ? okMsg + '。' + res.note : okMsg);
+  render();
+  return true;
+}
+
+
+/* =========================================================
+ * 畫面
+ * ========================================================= */
+const $app = document.getElementById('app');
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function toast(msg) {
+  const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function render() {
+  document.getElementById('who').textContent = cfg.me ? cfg.me + (cfg.demo ? '（示範）' : '') : '';
+  document.getElementById('nav').style.display = cfg.me ? 'flex' : 'none';
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
+  ({ home: renderHome, meal: renderMeal, grocery: renderGrocery, trash: renderTrash, settings: renderSettings }[TAB])();
+}
+
+/* ---------- 首頁 ---------- */
+function renderHome() {
+  const c = compute();
+  const pend = pendingMeals();
+  const tripPct = Math.max(0, Math.min(100, c.tripEffective / c.goal * 100));
+  const todayMine = DATA.meals.filter(m => m.date === c.today && m.member === cfg.me)
+    .sort((a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal));
+  let html = '';
+  if (pend.length) {
+    html += `<div class="card pending"><h2>還沒記的餐</h2>${pend.map(meal => `
+      <div style="margin-bottom:8px"><b>${meal}</b><br>
+        <button class="chip" data-quick="${meal}|自己煮">自己煮 $0</button>
+        <button class="chip" data-quick="${meal}|外食">外食</button>
+        <button class="chip" data-quick="${meal}|外送">外送</button>
+        <button class="chip" data-quick="${meal}|含在對方那筆">含在對方那筆</button>
+      </div>`).join('')}</div>`;
+  }
+  html += `<div class="card"><h2>餐飲基金</h2>
+    <div class="big ${c.fund < 0 ? 'neg' : ''}">${money(c.fund)}</div>
+    <div class="sub">累計丟 ${c.totalBoxes} 箱 × ${money(c.perBox)}，已扣每週基本 ${c.passedWeeks * c.base} 箱、超支 ${money(c.totalOver)}</div></div>`;
+  html += `<div class="card"><h2>本週丟垃圾（${fmtDate(c.weekStart)}～${fmtDate(c.weekEnd)}）</h2>
+    <div class="big">${c.weekBoxes} <span style="font-size:18px">箱</span></div>
+    <div class="sub">${c.weekBoxes >= c.base ? '基本 ' + c.base + ' 箱已達到，週日結束後有效 ' + (c.weekBoxes - c.base) + ' 箱'
+      : '週日結束會扣基本 ' + c.base + ' 箱，還差 ' + (c.base - c.weekBoxes) + ' 箱才不會變負的'}</div></div>`;
+  html += `<div class="card"><h2>第 3 趟旅遊（${fmtDate(c.deadline)}前有效 ${c.goal} 箱）</h2>
+    <div class="big">${c.tripEffective} <span style="font-size:18px">/ ${c.goal} 箱</span></div>
+    <div class="bar"><i style="width:${tripPct}%"></i></div>
+    <div class="sub">${c.tripDone ? '已達標，可以安排第 3 趟旅遊了！' : c.tripOver ? '截止日已過，沒有達標' :
+      '還差 ' + c.tripNeed + ' 箱，剩 ' + c.tripWeeksLeft + ' 週，平均每週要丟約 ' + c.perWeekNeed + ' 箱（含基本 ' + c.base + ' 箱）'}</div></div>`;
+  html += `<div class="card"><h2>${Number(c.month.slice(5))} 月支出（兩人合計）</h2><div class="grid2">
+    <div class="stat"><span class="sub">外食外送</span><b>${money(c.monthOut)}</b></div>
+    <div class="stat"><span class="sub">食材</span><b>${money(c.monthGrocery)}</b></div>
+    <div class="stat"><span class="sub">超支扣基金</span><b class="${c.monthOver ? 'neg' : ''}">${money(c.monthOver)}</b></div>
+    <div class="stat"><span class="sub">總計</span><b>${money(c.monthOut + c.monthGrocery)}</b></div></div></div>`;
+  html += `<div class="card"><h2>我今天的餐</h2>${todayMine.length ? '<ul class="list">' + todayMine.map(mealLi).join('') + '</ul>'
+    : '<div class="sub">今天還沒有記錄</div>'}</div>`;
+  $app.innerHTML = html;
+  $app.querySelectorAll('[data-quick]').forEach(b => b.onclick = () => {
+    const [meal, method] = b.dataset.quick.split('|');
+    if (method === '自己煮' || method === '含在對方那筆') {
+      act('addMeal', { date: nowTW().date, meal, member: cfg.me, method, amount: 0, persons: 1 }, meal + '已記錄');
+    } else {
+      form = { date: nowTW().date, meal, method, persons: 1, amount: '' }; TAB = 'meal'; render();
+    }
+  });
+  bindDeletes();
+}
+
+function mealLi(m) {
+  const over = mealOver(m);
+  const amt = m.method === '外食' || m.method === '外送' ? money(m.amount) : '$0';
+  return `<li><span class="grow"><b>${m.meal}</b> ${esc(m.method)}${m.persons === 2 ? ' <span class="tag">兩人份</span>' : ''}
+    ${over ? ` <span class="tag red">超支 ${money(over)}</span>` : ''}<br><span class="sub">${fmtDate(m.date)} ${esc(m.member)}</span></span>
+    <b>${amt}</b>${m.member === cfg.me ? `<button class="del" data-del="meals|${m.id}">刪除</button>` : ''}</li>`;
+}
+
+function bindDeletes() {
+  $app.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const [type, id] = b.dataset.del.split('|');
+    const entry = DATA[type].find(x => x.id === id);
+    if (!entry) return;
+    const extra = type === 'meals' && entry.pairId ? '（這是兩人份記錄，另一個人的那筆也會一起刪掉）' : '';
+    if (confirm('確定要刪除這筆記錄嗎？' + extra)) act('deleteEntry', { type, id, date: entry.date }, '已刪除');
+  });
+}
+
+/* ---------- 記餐 ---------- */
+function renderMeal() {
+  const n = nowTW();
+  form = Object.assign({ date: n.date, meal: defaultMeal(n.time), method: '外食', persons: 1, amount: '' }, form);
+  const paid = form.method === '外食' || form.method === '外送';
+  const limit = mealLimit(form.meal) * (form.persons === 2 ? 2 : 1);
+  const amt = Number(form.amount) || 0;
+  const over = paid ? Math.max(0, amt - limit) : 0;
+  const recent = DATA.meals.slice().sort((a, b) => (b.date + b.created).localeCompare(a.date + a.created)).slice(0, 15);
+  const already = DATA.meals.find(m => m.date === form.date && m.meal === form.meal && m.member === cfg.me);
+  $app.innerHTML = `<div class="card">
+    <label>日期</label><input type="date" id="f-date" value="${form.date}">
+    <label>哪一餐</label><div class="chips">${MEALS.map(m => `<button class="chip ${form.meal === m ? 'on' : ''}" data-meal="${m}">${m}</button>`).join('')}</div>
+    <label>怎麼吃</label><div class="chips">${METHODS.map(m => `<button class="chip ${form.method === m ? 'on' : ''}" data-method="${m}">${m}</button>`).join('')}</div>
+    ${paid ? `
+      <label>幾個人的份</label><div class="chips">
+        <button class="chip ${form.persons !== 2 ? 'on' : ''}" data-persons="1">我自己</button>
+        <button class="chip ${form.persons === 2 ? 'on' : ''}" data-persons="2">兩人份（一起付）</button></div>
+      <label>金額</label><input type="number" inputmode="numeric" id="f-amount" placeholder="0" value="${esc(form.amount)}">
+      <div class="hint ${over ? 'warn' : ''}" id="f-hint">${hintText(limit, over)}</div>` : `
+      <div class="hint">${form.method === '自己煮' ? '自己煮記成 $0。' : '這一餐算在對方那筆裡，記成 $0。'}</div>`}
+    ${already ? `<div class="hint warn">你在 ${fmtDate(form.date)} 已經記過${form.meal}了（${esc(already.method)}），再記會多一筆。</div>` : ''}
+    <button class="btn" id="f-save">記下來</button></div>
+    <div class="card"><h2>最近的餐費記錄</h2><ul class="list">${recent.map(mealLi).join('') || '<li class="sub">還沒有記錄</li>'}</ul></div>`;
+
+  document.getElementById('f-date').onchange = e => { form.date = e.target.value; renderMeal(); };
+  $app.querySelectorAll('[data-meal]').forEach(b => b.onclick = () => { form.meal = b.dataset.meal; renderMeal(); });
+  $app.querySelectorAll('[data-method]').forEach(b => b.onclick = () => { form.method = b.dataset.method; renderMeal(); });
+  $app.querySelectorAll('[data-persons]').forEach(b => b.onclick = () => { form.persons = Number(b.dataset.persons); renderMeal(); });
+  const amtEl = document.getElementById('f-amount');
+  if (amtEl) amtEl.oninput = e => {
+    form.amount = e.target.value;
+    const o = Math.max(0, (Number(form.amount) || 0) - limit);
+    const h = document.getElementById('f-hint'); h.textContent = hintText(limit, o); h.classList.toggle('warn', o > 0);
+  };
+  document.getElementById('f-save').onclick = async e => {
+    if (paid && !(Number(form.amount) > 0)) { toast('請輸入金額'); return; }
+    if (!form.date) { toast('請選日期'); return; }
+    e.target.disabled = true;
+    const ok = await act('addMeal', { date: form.date, meal: form.meal, member: cfg.me, method: form.method,
+      amount: paid ? Number(form.amount) : 0, persons: paid ? form.persons : 1 }, form.meal + '已記錄');
+    if (ok) { form = {}; TAB = 'home'; render(); } else e.target.disabled = false;
+  };
+  bindDeletes();
+}
+function hintText(limit, over) {
+  return over ? '上限 ' + money(limit) + '，超過 ' + money(over) + '，會從餐飲基金扣掉' : '上限 ' + money(limit) + '，在上限內不扣基金';
+}
+
+/* ---------- 食材 ---------- */
+function renderGrocery() {
+  const c = compute();
+  const list = DATA.groceries.slice().sort((a, b) => (b.date + b.created).localeCompare(a.date + a.created)).slice(0, 30);
+  $app.innerHTML = `<div class="card">
+    <label>日期</label><input type="date" id="g-date" value="${nowTW().date}">
+    <label>金額</label><input type="number" inputmode="numeric" id="g-amount" placeholder="0">
+    <div class="hint">食材算基本開支，不扣餐飲基金。</div>
+    <button class="btn" id="g-save">記下來</button></div>
+    <div class="card"><h2>${Number(c.month.slice(5))} 月食材合計 ${money(c.monthGrocery)}</h2><ul class="list">${list.map(g => `
+      <li><span class="grow">${fmtDate(g.date)} <span class="sub">${esc(g.member)}</span></span><b>${money(g.amount)}</b>
+      ${g.member === cfg.me ? `<button class="del" data-del="groceries|${g.id}">刪除</button>` : ''}</li>`).join('') || '<li class="sub">還沒有記錄</li>'}</ul></div>`;
+  document.getElementById('g-save').onclick = async e => {
+    const amount = Number(document.getElementById('g-amount').value);
+    const date = document.getElementById('g-date').value;
+    if (!(amount > 0)) { toast('請輸入金額'); return; }
+    e.target.disabled = true;
+    if (!(await act('addGrocery', { date, member: cfg.me, amount }, '食材已記錄'))) e.target.disabled = false;
+  };
+  bindDeletes();
+}
+
+/* ---------- 丟垃圾 ---------- */
+let trashForm = { boxes: 1, location: '家裡' };
+function renderTrash() {
+  const c = compute();
+  // 每週統計（從開始日期到本週）
+  const weeks = [];
+  for (let w = c.passedWeeks; w >= 0 && weeks.length < 8; w--) {
+    const ws = addDays(c.start, w * 7), we = addDays(ws, 6);
+    const boxes = DATA.trash.filter(t => t.date >= ws && t.date <= we).reduce((a, t) => a + t.boxes, 0);
+    weeks.push({ ws, we, boxes, done: w < c.passedWeeks });
+  }
+  const list = DATA.trash.slice().sort((a, b) => (b.date + b.created).localeCompare(a.date + a.created)).slice(0, 20);
+  $app.innerHTML = `<div class="card">
+    <label>日期</label><input type="date" id="t-date" value="${nowTW().date}">
+    <label>箱數</label><div class="stepper"><button id="t-minus">－</button><b>${trashForm.boxes}</b><button id="t-plus">＋</button>
+      <span class="sub">= ${money(trashForm.boxes * c.perBox)} 基金</span></div>
+    <label>哪裡的垃圾</label><div class="chips">${LOCATIONS.map(l => `<button class="chip ${trashForm.location === l ? 'on' : ''}" data-loc="${l}">${l}</button>`).join('')}</div>
+    <button class="btn" id="t-save">記下來</button></div>
+    <div class="card"><h2>每週統計（每週扣基本 ${c.base} 箱）</h2><ul class="list">${weeks.map(w => `
+      <li><span class="grow">${fmtDate(w.ws)}～${fmtDate(w.we)}${w.done ? '' : ' <span class="tag">本週</span>'}</span>
+      <span>${w.boxes} 箱 → 有效 <b class="${w.boxes - c.base < 0 ? 'neg' : ''}">${w.boxes - c.base}</b>${w.done ? '' : '（週日結算）'}</span></li>`).join('')}</ul></div>
+    <div class="card"><h2>最近記錄</h2><ul class="list">${list.map(t => `
+      <li><span class="grow">${fmtDate(t.date)} ${esc(t.location)}<br><span class="sub">${esc(t.member)}</span></span><b>${t.boxes} 箱</b>
+      ${t.member === cfg.me ? `<button class="del" data-del="trash|${t.id}">刪除</button>` : ''}</li>`).join('') || '<li class="sub">還沒有記錄</li>'}</ul></div>`;
+  const keepDate = () => { trashForm.date = document.getElementById('t-date').value; };
+  if (trashForm.date) document.getElementById('t-date').value = trashForm.date;
+  document.getElementById('t-minus').onclick = () => { keepDate(); trashForm.boxes = Math.max(1, trashForm.boxes - 1); renderTrash(); };
+  document.getElementById('t-plus').onclick = () => { keepDate(); trashForm.boxes = Math.min(50, trashForm.boxes + 1); renderTrash(); };
+  $app.querySelectorAll('[data-loc]').forEach(b => b.onclick = () => { keepDate(); trashForm.location = b.dataset.loc; renderTrash(); });
+  document.getElementById('t-save').onclick = async e => {
+    e.target.disabled = true;
+    const date = document.getElementById('t-date').value;
+    const ok = await act('addTrash', { date, member: cfg.me, boxes: trashForm.boxes, location: trashForm.location }, '已記錄 ' + trashForm.boxes + ' 箱');
+    if (ok) trashForm = { boxes: 1, location: trashForm.location }; else e.target.disabled = false;
+  };
+  bindDeletes();
+}
+
+/* ---------- 設定 ---------- */
+function renderSettings() {
+  const r = myReminders();
+  const s = DATA.settings;
+  const cols = [['weekday', '平日'], ['sat', '週六'], ['sun', '週日']];
+  const numField = (k, label) => `<label>${label}</label><input type="number" inputmode="numeric" data-set="${k}" value="${esc(s[k])}">`;
+  $app.innerHTML = `<div class="card"><h2>我的提醒時間（${esc(cfg.me)}）</h2>
+    <table class="rem"><tr><th></th>${cols.map(c => `<th>${c[1]}</th>`).join('')}</tr>
+    ${REMIND_MEALS.map(meal => `<tr><th>${meal}</th>${cols.map(c => `<td><input type="time" data-rem="${c[0]}|${meal}" value="${esc((r[c[0]] || {})[meal] || '')}"></td>`).join('')}</tr>`).join('')}
+    </table><div class="sub" style="margin-top:8px">清空時間就是那一餐不提醒，早餐不提醒。現在打開 APP 時，過了提醒時間還沒記的餐會出現在首頁最上面；做成 APK 後會改成手機直接跳出通知。</div>
+    <button class="btn" id="s-rem">儲存提醒時間</button></div>
+    <div class="card"><h2>使用者</h2><div class="chips">${DATA.members.map(m => `<button class="chip ${m.name === cfg.me ? 'on' : ''}" data-me="${esc(m.name)}">${esc(m.name)}</button>`).join('')}</div>
+    <div class="sub" style="margin-top:8px">這支手機是誰在用。</div></div>
+    <div class="card"><h2>規則（兩人共用）</h2>
+    <label>開始日期（要選星期一）</label><input type="date" data-set="開始日期" value="${esc(s['開始日期'])}">
+    ${numField('每週基本箱數', '每週基本箱數（兩人合計）')}
+    ${numField('每箱基金', '每箱換多少基金（元）')}
+    ${numField('早餐上限', '早餐每人上限（元）')}
+    ${numField('正餐上限', '午餐、晚餐、宵夜每人上限（元）')}
+    ${numField('旅遊目標箱數', '第 3 趟旅遊目標（有效箱數）')}
+    <label>旅遊截止日</label><input type="date" data-set="旅遊截止日" value="${esc(s['旅遊截止日'])}">
+    <button class="btn" id="s-rules">儲存規則</button></div>
+    ${cfg.demo ? '<div class="card"><h2>示範模式</h2><div class="sub">資料只存在這個瀏覽器裡。</div><button class="btn ghost" id="s-reset">清空示範資料</button><button class="btn ghost" id="s-exitdemo">離開示範模式</button></div>'
+      : `<div class="card"><h2>家庭代碼</h2><div class="big" style="font-size:24px;letter-spacing:2px">${esc(cfg.code)}</div>
+        <div class="sub">另一支手機第一次打開時，選「加入家庭」並輸入這組代碼。代碼請不要給別人。</div>
+        <button class="btn ghost" id="s-leave">這支手機離開這個家庭</button></div>`}`;
+  document.getElementById('s-rem').onclick = async e => {
+    const rem = { weekday: {}, sat: {}, sun: {} };
+    $app.querySelectorAll('[data-rem]').forEach(i => { const [k, meal] = i.dataset.rem.split('|'); rem[k][meal] = i.value; });
+    e.target.disabled = true;
+    if (!(await act('saveReminders', { member: cfg.me, reminders: rem }, '提醒時間已儲存'))) e.target.disabled = false;
+  };
+  document.getElementById('s-rules').onclick = async e => {
+    const d = {}; $app.querySelectorAll('[data-set]').forEach(i => { d[i.dataset.set] = i.value; });
+    e.target.disabled = true;
+    if (!(await act('saveSettings', d, '規則已儲存'))) e.target.disabled = false;
+  };
+  $app.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { cfg.me = b.dataset.me; saveCfg(); render(); });
+  const reset = document.getElementById('s-reset');
+  if (reset) reset.onclick = async () => { if (confirm('清空所有示範資料？')) { localStorage.removeItem(Demo.KEY); await load(); render(); } };
+  const exitDemo = document.getElementById('s-exitdemo');
+  if (exitDemo) exitDemo.onclick = () => { cfg.demo = false; cfg.me = ''; saveCfg(); start(); };
+  const leave = document.getElementById('s-leave');
+  if (leave) leave.onclick = () => {
+    if (confirm('這支手機要離開這個家庭嗎？資料不會被刪掉，之後輸入家庭代碼就能再加入。')) { cfg.code = ''; cfg.me = ''; saveCfg(); start(); }
+  };
+}
+
+/* ---------- 第一次開啟：建立或加入家庭、選使用者 ---------- */
+function renderConnect(err) {
+  document.getElementById('nav').style.display = 'none';
+  document.getElementById('who').textContent = '';
+  if (!HAS_FIREBASE) {
+    $app.innerHTML = `<div class="card"><h2>還沒設定 Firebase</h2>
+      <div class="sub">要先把 Firebase 設定貼進 index.html 最上面的 FIREBASE_CONFIG，兩支手機才能共用資料。</div>
+      <button class="btn ghost" id="c-demo">先用示範模式看看</button></div>`;
+  } else {
+    $app.innerHTML = `${err ? `<div class="hint warn" style="margin-bottom:12px">${esc(err)}</div>` : ''}
+      <div class="card"><h2>第一支手機：建立新家庭</h2>
+        <label>你們兩人的名稱</label><div class="row"><input type="text" id="c-n1" value="Hank"><input type="text" id="c-n2" value="太太"></div>
+        <div class="sub" style="margin-top:6px">名稱建立後就不能改，記錄都會用這兩個名稱。</div>
+        <button class="btn" id="c-create">建立新家庭</button></div>
+      <div class="card"><h2>第二支手機：加入家庭</h2>
+        <label>家庭代碼（在第一支手機的「設定」頁）</label><input type="text" id="c-code" autocapitalize="off" autocomplete="off" value="${esc(cfg.code)}">
+        <button class="btn" id="c-join">加入</button></div>
+      <button class="btn ghost" id="c-demo">先用示範模式看看</button>`;
+    document.getElementById('c-create').onclick = async e => {
+      const n1 = document.getElementById('c-n1').value.trim(), n2 = document.getElementById('c-n2').value.trim();
+      if (!n1 || !n2 || n1 === n2) { toast('請輸入兩個不同的名稱'); return; }
+      e.target.disabled = true;
+      try { cfg.code = await Fire.createHousehold([n1, n2]); cfg.demo = false; saveCfg(); start(); }
+      catch (er) { e.target.disabled = false; renderConnect('建立失敗：' + er.message); }
+    };
+    document.getElementById('c-join').onclick = () => {
+      const code = document.getElementById('c-code').value.trim().toLowerCase();
+      if (!code) { toast('請輸入家庭代碼'); return; }
+      cfg.code = code; cfg.demo = false; saveCfg(); start();
+    };
+  }
+  document.getElementById('c-demo').onclick = () => { cfg.demo = true; saveCfg(); start(); };
+}
+
+function renderPickMe() {
+  document.getElementById('nav').style.display = 'none';
+  $app.innerHTML = `<div class="card"><h2>這支手機是誰在用？</h2><div class="chips">
+    ${DATA.members.map(m => `<button class="chip" data-me="${esc(m.name)}" style="font-size:18px;padding:12px 22px">${esc(m.name)}</button>`).join('')}</div></div>`;
+  $app.querySelectorAll('[data-me]').forEach(b => b.onclick = () => { cfg.me = b.dataset.me; saveCfg(); TAB = 'home'; render(); });
+}
+
+async function start() {
+  if (!cfg.demo && (!HAS_FIREBASE || !cfg.code)) { renderConnect(); return; }
+  $app.innerHTML = '<div class="loading">載入中…</div>';
+  try { await load(); } catch (e) {
+    const msg = e.message;
+    if (!cfg.demo && /找不到這個家庭代碼/.test(msg)) cfg.code = '', saveCfg();
+    renderConnect('連不上：' + msg); return;
+  }
+  if (!cfg.me || !DATA.members.some(m => m.name === cfg.me)) { cfg.me = ''; renderPickMe(); return; }
+  render();
+}
+
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { TAB = b.dataset.tab; render(); window.scrollTo(0, 0); });
+// 回到 APP 時重新整理資料（另一支手機可能剛記了）
+document.addEventListener('visibilitychange', () => { if (!document.hidden && DATA && cfg.me) load().then(render).catch(() => {}); });
+start();
+</script>
+</body>
+</html>

@@ -1,0 +1,68 @@
+rules_version = '2';
+
+// Firestore 安全規則
+// 貼到 Firebase 主控台「Firestore Database → 規則」，按「發布」。
+// 之後如果同一個 Firebase 專案要放其他 APP，在下面各自加一個 match 區塊，彼此不會互相影響。
+// 沒有寫到的路徑一律拒絕。
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // ==================== 家用餐費 ====================
+    // 資料放在 households/{家庭代碼}/...
+    //   meta/config      成員、規則、提醒
+    //   months/{YYYY-MM} 該月的 meals、groceries、trash
+    // 安全靠兩件事：必須匿名登入，以及要知道 10 碼家庭代碼（不能列出所有家庭）。
+    match /households/{code} {
+
+      function validCode() {
+        return code.matches('^[a-z2-9]{10}$');
+      }
+      function householdExists() {
+        return exists(/databases/$(database)/documents/households/$(code)/meta/config);
+      }
+      function validConfig(c) {
+        return c.keys().hasOnly(['created', 'settings', 'members'])
+          && c.members is list && c.members.size() == 2
+          && c.members[0].name is string && c.members[1].name is string
+          && c.settings is map;
+      }
+
+      match /meta/{docId} {
+        allow get: if signedIn() && validCode() && docId == 'config';
+
+        // 建立新家庭：只能建立一次（已存在就變成 update，下面會檢查）
+        allow create: if signedIn() && validCode() && docId == 'config'
+          && validConfig(request.resource.data);
+
+        // 改提醒或規則：兩個人的名字不能改
+        allow update: if signedIn() && docId == 'config'
+          && validConfig(request.resource.data)
+          && request.resource.data.members[0].name == resource.data.members[0].name
+          && request.resource.data.members[1].name == resource.data.members[1].name;
+
+        allow delete: if false;
+      }
+
+      match /months/{ym} {
+        allow get, list: if signedIn() && validCode() && householdExists();
+
+        allow create, update: if signedIn() && validCode() && householdExists()
+          && ym.matches('^[0-9]{4}-[0-9]{2}$')
+          && request.resource.data.keys().hasOnly(['meals', 'groceries', 'trash'])
+          && request.resource.data.get('meals', []) is list
+          && request.resource.data.get('groceries', []) is list
+          && request.resource.data.get('trash', []) is list;
+
+        allow delete: if false;
+      }
+    }
+
+    // ==================== 之後的其他 APP 放這裡 ====================
+    // 例如：match /otherApp/{docId} { ... }
+  }
+}
